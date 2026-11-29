@@ -741,7 +741,7 @@ blockquote cite {
   font-size: 16px;
   font-weight: 400;
 }
-.rsvp-form input[type='tel'] {
+.rsvp-form input.phone-input {
   font-family: system-ui, "Segoe UI", sans-serif;
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: 0.02em;

@@ -71,24 +71,38 @@ export function mapsDirections(latitude: number, longitude: number) {
   return `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`
 }
 
+function meridiemTo24(hour: number, meridiem: string) {
+  const normalized = meridiem.toUpperCase()
+  if (normalized === 'AM') return hour === 12 ? 0 : hour
+  return hour === 12 ? 12 : hour + 12
+}
+
+/** Clock times as they appear on the invitation, not shifted into UTC. */
+function clockStamps(label: string) {
+  return [...label.matchAll(/(\d{1,2}):(\d{2})\s*(AM|PM)/gi)].map((match) => {
+    const hour = String(meridiemTo24(Number(match[1]), match[3])).padStart(2, '0')
+    return `${hour}${match[2]}00`
+  })
+}
+
+function icsText(value: string) {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n|\n|\r/g, '\\n')
+    .replace(/[,;]/g, (character) => `\\${character}`)
+}
+
 export function weddingIcs(): string | null {
-  const date = weddingDate()
-  if (!date) return null
+  const day = site.wedding.dateISO.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  const start = clockStamps(site.wedding.churchTime)[0]
+  const end = clockStamps(site.wedding.receptionTime).at(-1)
+  if (!day || !start || !end) return null
 
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
-  const timed = site.wedding.dateISO.includes('T')
-  const start = timed
-    ? date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
-    : date.toISOString().slice(0, 10).replaceAll('-', '')
-  const endDate = timed
-    ? new Date(site.wedding.dateISO.replace(/T\d{2}:\d{2}:\d{2}/, 'T21:30:00'))
-    : new Date(date.getTime() + 24 * 60 * 60 * 1000)
-  const end = timed
-    ? endDate.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
-    : endDate.toISOString().slice(0, 10).replaceAll('-', '')
-
-  const location = `${site.church.name}, ${site.church.address}`
-  const description = `Wedding of ${site.couple.groom} and ${site.couple.bride}. Holy Matrimony at ${location}. Reception at ${site.reception.name}, ${site.reception.address}.`
+  const description = [
+    `Holy Matrimony at ${site.wedding.churchTime}, ${site.church.name}, ${site.church.address}.`,
+    `Reception ${site.wedding.receptionTime} at ${site.reception.name}, ${site.reception.detail}.`,
+  ].join(' ')
 
   return [
     'BEGIN:VCALENDAR',
@@ -96,14 +110,24 @@ export function weddingIcs(): string | null {
     'PRODID:-//Rahul and Jovial//Wedding//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
+    'BEGIN:VTIMEZONE',
+    'TZID:Asia/Kolkata',
+    'X-LIC-LOCATION:Asia/Kolkata',
+    'BEGIN:STANDARD',
+    'TZOFFSETFROM:+0530',
+    'TZOFFSETTO:+0530',
+    'TZNAME:IST',
+    'DTSTART:19700101T000000',
+    'END:STANDARD',
+    'END:VTIMEZONE',
     'BEGIN:VEVENT',
     'UID:rahul-jovial-wedding@rahulinvitesyou',
     `DTSTAMP:${stamp}`,
-    timed ? `DTSTART:${start}` : `DTSTART;VALUE=DATE:${start}`,
-    timed ? `DTEND:${end}` : `DTEND;VALUE=DATE:${end}`,
-    'SUMMARY:Wedding of Rahul Shaji and Jovial Rose',
-    `DESCRIPTION:${description}`,
-    `LOCATION:${location}`,
+    `DTSTART;TZID=Asia/Kolkata:${day[1]}${day[2]}${day[3]}T${start}`,
+    `DTEND;TZID=Asia/Kolkata:${day[1]}${day[2]}${day[3]}T${end}`,
+    `SUMMARY:${icsText('Wedding of Rahul Shaji and Jovial Rose')}`,
+    `DESCRIPTION:${icsText(description)}`,
+    `LOCATION:${icsText(`${site.church.name}, ${site.church.address}`)}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n')

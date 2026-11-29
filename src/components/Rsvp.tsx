@@ -183,16 +183,20 @@ export function Rsvp() {
           <label>
             Phone number
             <input
+              className="phone-input"
               value={phone}
               onChange={(event) =>
                 setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))
               }
               onBlur={() => setPhoneBlurred(true)}
               name="guest-phone"
-              type="tel"
+              type="text"
               inputMode="numeric"
-              maxLength={10}
               autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="done"
+              pattern="[0-9]*"
               aria-invalid={Boolean(phoneMessage)}
               aria-describedby={phoneMessage ? 'phone-error' : undefined}
               placeholder="Phone number"
